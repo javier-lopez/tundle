@@ -31,7 +31,8 @@ _mkdir_p_helper() { #portable mkdir -p
 #`tmux 1.9` => `19`
 #`1.9a`     => `19`
 _get_digits_from_string_helper() {
-    [ -n "${1}" ] &&  printf "%s\\n" "${1}" | tr -dC '0123456789'
+    #major and minor only, a release candidate has more digits: `tmux 3.0-rc3` => `30`, not `303`
+    [ -n "${1}" ] &&  printf "%s\\n" "${1}" | sed 's:^[^0-9]*\([0-9]*\)[^0-9]*\([0-9]*\).*:\1\2:'
 }
 
 _get_tmux_option_helper() {
@@ -143,10 +144,17 @@ _get_plugin_name_helper() {
 #TMUX messaging is weird. You only get a nice clean pane if you do it with
 #`run-shell` command
 _print_message_helper() {
+    #run-shell gives its output to the client that ran it unless it's told a pane (tmux 3.2, and again
+    #from 3.5 on): that client is this script, and tmux only shows what a script printed when the
+    #script is over, which with tmux 3.6 is after the prompt is answered
+    if [ "${TMUX_VERSION-16}" -ge "32" ] && [ -z "${_pmhelper__pane}" ]; then
+        _pmhelper__pane="-t $(tmux display-message -p "#{pane_id}")"
+    fi
+
     if [ -z "${1}" ]; then
-        tmux run-shell 'printf "%s\\n" " "'
+        tmux run-shell ${_pmhelper__pane} 'printf "%s\\n" " "'
     else
-        tmux run-shell "printf '%s\\n' '${1}'"
+        tmux run-shell ${_pmhelper__pane} "printf '%s\\n' '${1}'"
     fi
 }
 
